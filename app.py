@@ -173,7 +173,16 @@ PLOTLY_LAYOUT = dict(
     plot_bgcolor="rgba(0,0,0,0)",
     font=dict(family="Inter", color="#cbd5e1"),
     margin=dict(l=40, r=40, t=50, b=40),
-    hoverlabel=dict(bgcolor="#1e293b", font_size=14),
+
+    # Hover settings
+    hovermode="closest",
+    hoverlabel=dict(
+        bgcolor="#1e293b",
+        font_size=14,
+        font_family="Inter",
+        font_color="#ffffff",
+        bordercolor="#38bdf8"
+    ),
 )
 
 def style(fig: go.Figure, title: str = "") -> go.Figure:
