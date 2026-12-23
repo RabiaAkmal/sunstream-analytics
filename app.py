@@ -9,7 +9,27 @@ import plotly.graph_objects as go
 import streamlit as st
 from sqlalchemy import create_engine
 
-from config import CSV_PATH, DB_PATH
+from config import CSV_PATH, DB_PATH , CITIES
+import joblib
+# ---------------------------------------------------------------------------
+# Load Trained Solar Prediction Model
+# ---------------------------------------------------------------------------
+
+MODEL_PATH = Path(__file__).parent / "models" / "solar_model.pkl"
+
+
+@st.cache_resource
+def load_solar_model():
+
+    if not MODEL_PATH.exists():
+        st.error("Trained model not found. Check models/solar_model.pkl")
+        return None
+
+    return joblib.load(MODEL_PATH)
+
+
+solar_model = load_solar_model()
+
 
 # ---------------------------------------------------------------------------
 # Page config
@@ -20,124 +40,180 @@ st.set_page_config(
     layout="wide",
     initial_sidebar_state="collapsed",
 )
+# ---------------------------------------------------------------------------
+# Custom CSS - Professional Solar Dashboard Theme
+# ---------------------------------------------------------------------------
 
-# ---------------------------------------------------------------------------
-# Custom CSS
-# ---------------------------------------------------------------------------
 CUSTOM_CSS = """
 <style>
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap');
 
-/* Global Text Color Fix */
+/* Import professional font */
+@import url('https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap');
+
+/* Global styling */
 html, body, [class*="css"], p, span, div, label {
     font-family: 'Inter', sans-serif;
-    color: #cbd5e1 !important; 
 }
+
+/* Main application background */
 .stApp {
-    background: radial-gradient(circle at 20% 20%, #0f172a 0%, #020617 60%);
+    background: #f4f7f5;
+    color: #26352e;
+}
+
+/* Main content spacing */
+.block-container {
+    padding-top: 2rem;
+    padding-bottom: 3rem;
+    max-width: 1400px;
 }
 
 /* Headings */
-h1, h2, h3 { 
-    color: #f8fafc !important; 
-    letter-spacing: -0.02em; 
-}
-h1 {
-    background: linear-gradient(90deg, #38bdf8, #a78bfa, #f472b6);
-    -webkit-background-clip: text;
-    -webkit-text-fill-color: transparent;
+h1, h2, h3 {
+    color: #173c32 !important;
     font-weight: 700 !important;
+    letter-spacing: -0.5px;
 }
 
-/* Captions & Subtitles */
-.stCaption, [data-testid="stCaptionContainer"], .stMarkdown p {
-    color: #94a3b8 !important; 
+h1 {
+    font-size: 2.3rem !important;
 }
 
-/* Metric Cards */
+h2 {
+    font-size: 1.6rem !important;
+}
+
+h3 {
+    font-size: 1.2rem !important;
+}
+
+/* Paragraphs and captions */
+p, label {
+    color: #52645a;
+}
+
+[data-testid="stCaptionContainer"] {
+    color: #718078 !important;
+}
+
+/* Metric cards */
 div[data-testid="stMetric"] {
-    background: linear-gradient(135deg, rgba(30, 41, 59, 0.9), rgba(15, 23, 42, 0.95));
-    border: 1px solid rgba(56, 189, 248, 0.2);
-    border-radius: 16px;
-    padding: 18px 22px;
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.35);
-    backdrop-filter: blur(8px);
+    background: #ffffff;
+    border: 1px solid #e2ebe4;
+    border-radius: 14px;
+    padding: 20px;
+    box-shadow: 0 3px 12px rgba(25, 60, 45, 0.06);
 }
-div[data-testid="stMetric"] label { 
-    color: #94a3b8 !important; 
-    font-size: 0.8rem !important; 
-    text-transform: uppercase; 
+
+div[data-testid="stMetric"] label {
+    color: #718078 !important;
+    font-size: 0.82rem !important;
+    font-weight: 600 !important;
 }
-div[data-testid="stMetric"] div[data-testid="stMetricValue"] { 
-    color: #f8fafc !important; 
-    font-size: 1.8rem !important; 
-    font-weight: 700 !important; 
+
+div[data-testid="stMetricValue"] {
+    color: #176b45 !important;
+    font-size: 1.8rem !important;
+    font-weight: 800 !important;
 }
 
 /* Tabs */
-button[data-baseweb="tab"] { 
-    background: transparent !important; 
-    color: #94a3b8 !important; 
-    border-radius: 10px 10px 0 0; 
-    font-weight: 500; 
-    padding: 10px 18px; 
-}
-button[data-baseweb="tab"][aria-selected="true"] { 
-    color: #38bdf8 !important; 
-    border-bottom: 2px solid #38bdf8 !important; 
+button[data-baseweb="tab"] {
+    color: #52645a !important;
+    font-weight: 600;
+    padding: 12px 18px;
 }
 
-/* Selectbox Main Box */
-div[data-baseweb="select"] > div { 
-    background-color: rgba(30, 41, 59, 0.85) !important; 
-    border: 1px solid rgba(56, 189, 248, 0.25) !important; 
-    border-radius: 12px !important; 
-    color: #f8fafc !important; 
+button[data-baseweb="tab"][aria-selected="true"] {
+    color: #16834b !important;
+    border-bottom: 3px solid #16834b !important;
 }
 
-/* Selected City Tags */
+/* Select boxes */
+div[data-baseweb="select"] > div {
+    background-color: #ffffff !important;
+    border: 1px solid #dce7df !important;
+    border-radius: 9px !important;
+}
+
+/* Selected tags */
 div[data-baseweb="select"] span {
-    background-color: rgba(56, 189, 248, 0.2) !important;
-    color: #38bdf8 !important;
-    border-radius: 6px !important;
+    border-radius: 6px;
 }
 
-/* Dropdown menu */
-div[data-baseweb="popover"],
-div[data-baseweb="popover"] *,
-div[data-baseweb="popover"] ul,
-div[data-baseweb="popover"] li {
-    background-color: #1e293b !important;
-    color: #cbd5e1 !important;
-    border-color: #1e293b !important;
-}
-
-div[data-baseweb="popover"] li:hover,
-div[data-baseweb="popover"] li[aria-selected="true"] {
-    background-color: rgba(56, 189, 248, 0.2) !important;
-    color: #f8fafc !important;
-}
-
-div[data-baseweb="popover"] li:first-child {
-    color: #94a3b8 !important;
-    border-bottom: 1px solid rgba(56, 189, 248, 0.1) !important;
-}
-
-/* Date Picker Calendar */
+/* Input fields */
+div[data-testid="stTextInput"] input,
+div[data-testid="stNumberInput"] input,
 div[data-testid="stDateInput"] input {
-    color: #f8fafc !important;
-    background-color: rgba(30, 41, 59, 0.85) !important;
+    background-color: #ffffff !important;
+    color: #26352e !important;
+    border: 1px solid #dce7df !important;
     border-radius: 8px !important;
 }
 
-/* Hide Streamlit chrome */
-#MainMenu, footer, header { visibility: hidden; }
+/* Buttons */
+.stButton > button {
+    background: #16834b;
+    color: white !important;
+    border: none;
+    border-radius: 9px;
+    padding: 9px 20px;
+    font-weight: 600;
+    transition: 0.2s ease;
+}
+
+.stButton > button:hover {
+    background: #116638;
+    border: none;
+    color: white !important;
+}
+
+/* Expanders */
+div[data-testid="stExpander"] {
+    background: #ffffff;
+    border: 1px solid #e2ebe4;
+    border-radius: 10px;
+}
+
+/* Dataframes */
+div[data-testid="stDataFrame"] {
+    border: 1px solid #e2ebe4;
+    border-radius: 10px;
+}
+
+/* Sidebar */
+section[data-testid="stSidebar"] {
+    background: #eaf2ec;
+}
+
+section[data-testid="stSidebar"] * {
+    color: #294b39;
+}
+
+/* Horizontal divider */
+hr {
+    border-color: #dce7df;
+}
+
+/* Hide Streamlit default chrome */
+#MainMenu, footer {
+    visibility: hidden;
+}
 
 /* Scrollbar */
-::-webkit-scrollbar { width: 8px; height: 8px; }
-::-webkit-scrollbar-track { background: #020617; }
-::-webkit-scrollbar-thumb { background: #1e293b; border-radius: 8px; }
-::-webkit-scrollbar-thumb:hover { background: #334155; }
+::-webkit-scrollbar {
+    width: 8px;
+}
+
+::-webkit-scrollbar-track {
+    background: #f4f7f5;
+}
+
+::-webkit-scrollbar-thumb {
+    background: #b7cbbd;
+    border-radius: 8px;
+}
+
 </style>
 """
 
@@ -157,8 +233,7 @@ def load_data() -> pd.DataFrame:
         st.error("No data found. Run `python pipeline.py` first.")
         st.stop()
 
-    # Correct the +5 hour double-shift so Local Solar Time (LST) peaks at 12:00
-    df["timestamp"] = pd.to_datetime(df["timestamp"]) - pd.Timedelta(hours=5)
+    df["timestamp"] = pd.to_datetime(df["timestamp"])
     df["month"] = df["timestamp"].dt.month
     df["hour"] = df["timestamp"].dt.hour
     df["year"] = df["timestamp"].dt.year
@@ -195,7 +270,7 @@ def style(fig: go.Figure, title: str = "") -> go.Figure:
 # ---------------------------------------------------------------------------
 # Header & Filters
 # ---------------------------------------------------------------------------
-st.markdown("# Sunsight Analytics: ETL + EDA Pipeline")
+st.markdown("# Sunsight Analytics: Solar Prediction")
 st.markdown("Diagrammatic EDA of 5 years of hourly solar and weather data for Pakistani cities.")
 st.markdown("---")
 
@@ -231,14 +306,19 @@ with k4:
     st.metric("Cloud Transmission", f"{c_ratio:.1%}")
 
 st.markdown("---")
-
 # ---------------------------------------------------------------------------
 # Dashboard Tabs
 # ---------------------------------------------------------------------------
-tab1, tab2, tab3, tab4, tab5, tab6, tab7 = st.tabs([
-    "📊 Data Quality", "🌅 Daily Cycle", "📅 Seasonal Pattern", 
-    "🏙️ City Comparison", "☁️ Cloud Effect", "🔗 Correlations", 
-    "📆 Yearly & Date Compare"
+
+tab1, tab2, tab3, tab4, tab5, tab6, tab7, tab8 = st.tabs([
+    "📊 Data Quality",
+    "🌅 Daily Cycle",
+    "📅 Seasonal Pattern",
+    "🏙️ City Comparison",
+    "☁️ Cloud Effect",
+    "🔗 Correlations",
+    "📆 Yearly & Date Compare",
+    "☀️ Solar Prediction"
 ])
 
 # TAB 1 — Data Quality
@@ -260,7 +340,7 @@ with tab1:
         valid_pct = (1 - df.groupby("city")[weather_cols].apply(lambda g: g.isna().mean())) * 100
         valid_reset = valid_pct.reset_index().melt(id_vars="city", var_name="Variable", value_name="Valid %")
         
-        fig = px.bar(valid_reset, x="city", y="Valid %", color="Variable", barmode="stack",
+        fig = px.bar(valid_reset, x="city", y="Valid %", color="Variable", barmode="group",
                      color_discrete_sequence=px.colors.qualitative.Pastel)
         
         fig.update_layout(
@@ -418,7 +498,154 @@ with tab7:
         fig_date.update_layout(xaxis=dict(tickformat="%H:%M"))
         st.plotly_chart(style(fig_date, f"Hourly Irradiance on {selected_date}"), use_container_width=True)
     else:
-        st.warning("No data available for the selected date.")
+        st.warning("No data available for the selected date.")# ==========================================================
+# TAB 8: SOLAR PREDICTION
+# ==========================================================
+
+with tab8:
+
+    st.header("☀️ Solar Power Prediction")
+
+    st.write(
+        "Enter the current weather and solar conditions "
+        "to predict the next-hour solar irradiance category."
+    )
+
+    st.info(
+        "The model predicts whether next-hour solar irradiance "
+        "will be Low, Medium, or High."
+    )
+
+    # Input form
+    with st.form("solar_prediction_form"):
+
+        col1, col2 = st.columns(2)
+
+        with col1:
+
+            city = st.selectbox(
+                "Select City",
+                list(CITIES.keys())
+            )
+
+            irradiance_allsky = st.number_input(
+                "Current All-Sky Irradiance (W/m²)",
+                min_value=0.0,
+                max_value=1200.0,
+                value=300.0
+            )
+
+            irradiance_clearsky = st.number_input(
+                "Clear-Sky Irradiance (W/m²)",
+                min_value=0.0,
+                max_value=1400.0,
+                value=400.0
+            )
+
+            temperature_c = st.number_input(
+                "Temperature (°C)",
+                min_value=-10.0,
+                max_value=60.0,
+                value=25.0
+            )
+
+            humidity_pct = st.number_input(
+                "Humidity (%)",
+                min_value=0.0,
+                max_value=100.0,
+                value=50.0
+            )
+
+        with col2:
+
+            wind_speed_ms = st.number_input(
+                "Wind Speed (m/s)",
+                min_value=0.0,
+                max_value=50.0,
+                value=2.0
+            )
+
+            pressure_kpa = st.number_input(
+                "Pressure (kPa)",
+                min_value=80.0,
+                max_value=110.0,
+                value=100.0
+            )
+
+            rainfall_mm = st.number_input(
+                "Rainfall (mm)",
+                min_value=0.0,
+                max_value=500.0,
+                value=0.0
+            )
+
+            hour = st.slider(
+                "Hour of Day",
+                min_value=0,
+                max_value=23,
+                value=12
+            )
+
+            month = st.selectbox(
+                "Month",
+                list(range(1, 13)),
+                index=5
+            )
+
+        predict_button = st.form_submit_button(
+            "☀️ Predict Solar Irradiance",
+            width="stretch"
+        )
+
+    # Prediction
+    if predict_button:
+
+        input_data = pd.DataFrame([{
+            "city": city,
+            "irradiance_allsky": irradiance_allsky,
+            "irradiance_clearsky": irradiance_clearsky,
+            "temperature_c": temperature_c,
+            "humidity_pct": humidity_pct,
+            "wind_speed_ms": wind_speed_ms,
+            "pressure_kpa": pressure_kpa,
+            "rainfall_mm": rainfall_mm,
+            "hour": hour,
+            "month": month
+        }])
+
+        if solar_model is not None:
+
+            prediction = solar_model.predict(input_data)[0]
+
+            probabilities = solar_model.predict_proba(input_data)[0]
+
+            st.divider()
+
+            st.subheader("Prediction Result")
+
+            st.success(
+                f"Predicted Next-Hour Category: {prediction}"
+            )
+
+            st.subheader("Prediction Probabilities")
+
+            probability_cols = st.columns(len(solar_model.classes_))
+
+            for i, class_name in enumerate(solar_model.classes_):
+
+                with probability_cols[i]:
+
+                    st.metric(
+                        label=class_name,
+                        value=f"{probabilities[i] * 100:.2f}%"
+                    )
+
+            st.caption(
+                "Low: below 200 W/m² | "
+                "Medium: 200–600 W/m² | "
+                "High: above 600 W/m²"
+            )
+
 
 # Footer
 st.markdown("---")
