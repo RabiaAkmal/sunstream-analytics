@@ -3,14 +3,20 @@ from sklearn.preprocessing import StandardScaler, OneHotEncoder
 from sklearn.compose import ColumnTransformer
 from sklearn.pipeline import Pipeline
 from sklearn.tree import DecisionTreeClassifier
-from sklearn.model_selection import GridSearchCV, StratifiedKFold
-
+from sklearn.model_selection import GridSearchCV, TimeSeriesSplit
+import numpy as np
 
 # STEP 1: Load training dataset
 train_df = pd.read_csv("data/splits/train.csv")
 
-# STEP 2: Separate input features and target
-X_train = train_df.drop("target", axis=1)
+# STEP 2: Separate timestamp, input features and target
+
+timestamps = pd.to_datetime(train_df["timestamp"])
+
+X_train = train_df.drop(
+    columns=["target", "timestamp"]
+)
+
 y_train = train_df["target"]
 
 # STEP 3: Identify numerical columns
@@ -76,19 +82,39 @@ param_grid = {
     "classifier__max_depth": [5, 10, 15],
     "classifier__min_samples_split": [2, 10]
 }
-# STEP 11: Configure cross-validation
+# STEP 11: Configure chronological cross-validation
 
-cv_strategy = StratifiedKFold(
-    n_splits=3,
-    shuffle=True,
-    random_state=42
-)
-# STEP 12: Create GridSearchCV
+# Get all unique timestamps in chronological order
+unique_timestamps = np.sort(timestamps.unique())
 
+# Create time-based splits
+tscv = TimeSeriesSplit(n_splits=3)
+
+# Store training and validation indices
+cv_splits = []
+
+for train_time_idx, valid_time_idx in tscv.split(unique_timestamps):
+
+    train_times = unique_timestamps[train_time_idx]
+    valid_times = unique_timestamps[valid_time_idx]
+
+    train_idx = np.flatnonzero(
+        timestamps.isin(train_times)
+    )
+
+    valid_idx = np.flatnonzero(
+        timestamps.isin(valid_times)
+    )
+
+    cv_splits.append((train_idx, valid_idx))
+
+print("\nChronological Cross-Validation configured!")
+print("Number of folds:", len(cv_splits))
+#step12
 grid_search = GridSearchCV(
     estimator=model_pipeline,
     param_grid=param_grid,
-    cv=cv_strategy,
+    cv=cv_splits,
     scoring="accuracy",
     n_jobs=1,
     verbose=2
@@ -111,7 +137,7 @@ print(grid_search.best_score_ * 100, "%")
 # STEP 16: Display Total Fits
 
 print("\nTotal Model Fits:")
-print(len(grid_search.cv_results_["params"]) * cv_strategy.get_n_splits())
+print(len(grid_search.cv_results_["params"]) * len(cv_splits))
 
 # STEP 10: Held-Out Test Evaluation
 
