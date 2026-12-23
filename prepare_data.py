@@ -32,8 +32,16 @@ df["next_timestamp"] = (
 df["next_hour_irradiance"] = (
     df.groupby("city")["irradiance_allsky"].shift(-1)
 )
+# chronological coverage
+print("\n--- Dataset Time Coverage ---")
 
-
+for city, group in df.groupby("city"):
+    print(
+        city,
+        "| Start:", group["timestamp"].min(),
+        "| End:", group["timestamp"].max(),
+        "| Records:", len(group)
+    )
 # STEP 6: Verify that the next record is exactly one hour ahead
 
 df["time_difference"] = (
@@ -93,16 +101,33 @@ print("\nTarget Distribution:")
 print(y.value_counts())
 
 print("\nData preparation completed!")
-# STEP 12: Split data into training and testing sets
+# STEP 12: Chronological train/test split
 
-X_train, X_test, y_train, y_test = train_test_split(
-    X,
-    y,
-    test_size=0.2,
-    random_state=42,
-    stratify=y
-)
+train_indices = []
+test_indices = []
 
+for city, group in df.groupby("city"):
+
+    # Sort each city's observations by timestamp
+    group = group.sort_values("timestamp")
+
+    # Calculate 80% boundary
+    split_index = int(len(group) * 0.8)
+
+    # First 80% for training
+    train_indices.extend(group.index[:split_index])
+
+    # Last 20% for testing
+    test_indices.extend(group.index[split_index:])
+
+
+# Create training and testing datasets
+
+X_train = X.loc[train_indices]
+X_test = X.loc[test_indices]
+
+y_train = y.loc[train_indices]
+y_test = y.loc[test_indices]
 # STEP 13: Display dataset sizes
 
 print("\n--- Training and Testing Shapes ---")
@@ -128,9 +153,11 @@ os.makedirs("data/splits", exist_ok=True)
 # STEP 16: Save training and testing datasets
 
 train_data = X_train.copy()
+train_data["timestamp"] = df.loc[train_indices, "timestamp"]
 train_data["target"] = y_train
 
 test_data = X_test.copy()
+test_data["timestamp"] = df.loc[test_indices, "timestamp"]
 test_data["target"] = y_test
 
 train_data.to_csv(
